@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WORD LADDER RUSH — Change One Letter, Climb Fast!</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", Verdana, Geneva, sans-serif;
+    background: linear-gradient(135deg, #141e30 0%, #243b55 55%, #0f2027 100%);
+    color: #f4f6fb; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 10px 12px 16px;
+  }
+  .wrap { width: 100%; max-width: 920px; }
+  header { text-align: center; padding: 4px 0 8px; }
+  h1 {
+    font-size: 44px; letter-spacing: 2px; line-height: 1.05;
+    background: linear-gradient(90deg, #ffd166, #ff6b6b, #4ecdc4, #ffd166);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 2px 18px rgba(255, 209, 102, .25);
+  }
+  .tagline { font-size: 15px; color: #b8c6db; margin-top: 2px; }
+  .tagline b { color: #ffd166; }
+  .hud { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 6px 0 10px; }
+  .pill {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 700; white-space: nowrap;
+  }
+  .pill span { color: #ffd166; }
+  .pill.time.warn { border-color: #ff6b6b; color: #ff8a8a; animation: blink .5s infinite alternate; }
+  @keyframes blink { from { opacity: 1; } to { opacity: .55; } }
+  .timebar { height: 8px; background: rgba(255,255,255,.12); border-radius: 99px; overflow: hidden; margin: 0 0 10px; }
+  .timebar > div { height: 100%; background: linear-gradient(90deg, #4ecdc4, #ffd166); width: 100%; transition: width .2s linear; }
+  .timebar > div.low { background: linear-gradient(90deg, #ff6b6b, #ff9f43); }
+  .board {
+    display: flex; gap: 14px; align-items: stretch;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 16px; padding: 14px;
+  }
+  .col-ladder { flex: 0 0 240px; }
+  .col-play { flex: 1; min-width: 0; }
+  .panel-title { font-size: 12px; letter-spacing: 2px; color: #9fb2cc; text-transform: uppercase; margin-bottom: 8px; }
+  .ladder { list-style: none; display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; }
+  .ladder li {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 15px; font-weight: 700; letter-spacing: 3px;
+    background: rgba(255,255,255,.05); border-radius: 8px; padding: 5px 10px;
+  }
+  .ladder li .step { font-size: 11px; color: #9fb2cc; letter-spacing: 0; width: 22px; }
+  .ladder li.current { background: rgba(78,205,196,.22); border: 1px solid #4ecdc4; }
+  .ladder li.target-row { background: rgba(255,209,102,.18); border: 1px dashed #ffd166; }
+  .ladder li.done { color: #8be0a4; }
+  .mission {
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    background: rgba(0,0,0,.25); border: 1px solid rgba(255,209,102,.35);
+    border-radius: 12px; padding: 10px; margin-bottom: 10px; flex-wrap: wrap;
+  }
+  .mission .lbl { font-size: 11px; letter-spacing: 2px; color: #9fb2cc; text-transform: uppercase; }
+  .bigword { font-size: 30px; font-weight: 900; letter-spacing: 6px; }
+  .bigword.start { color: #4ecdc4; }
+  .bigword.target { color: #ffd166; }
+  .mission .arrow { font-size: 26px; color: #ff6b6b; }
+  .mission .par { font-size: 12px; color: #b8c6db; }
+  .mission .par b { color: #fff; }
+  .tiles { display: flex; gap: 6px; justify-content: center; margin: 8px 0 4px; }
+  .tile {
+    width: 52px; height: 56px; display: flex; align-items: center; justify-content: center;
+    font-size: 32px; font-weight: 900; text-transform: uppercase;
+    background: #1b2a44; border: 2px solid #3d5a80; border-radius: 10px; color: #fff;
+  }
+  .tile.changed { border-color: #ffd166; background: #3a3220; }
+  .tile.ok { border-color: #4ecdc4; background: #123f3a; animation: pop .25s ease; }
+  .tile.bad { border-color: #ff6b6b; background: #4a1d1d; animation: shake .3s ease; }
+  @keyframes pop { 50% { transform: scale(1.12); } }
+  @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .msg { min-height: 22px; text-align: center; font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+  .msg.good { color: #7be495; }
+  .msg.bad { color: #ff8a8a; }
+  .msg.info { color: #ffd166; }
+  .controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  input#guess {
+    width: 190px; padding: 10px 12px; font-size: 20px; font-weight: 800; letter-spacing: 4px;
+    text-transform: uppercase; text-align: center; color: #fff;
+    background: rgba(255,255,255,.08); border: 2px solid #3d5a80; border-radius: 10px; outline: none;
+  }
+  input#guess:focus { border-color: #4ecdc4; }
+  button {
+    font-family: inherit; font-weight: 800; cursor: pointer; border: none; border-radius: 10px;
+    padding: 10px 16px; font-size: 15px; color: #12233a;
+  }
+  button:hover { filter: brightness(1.1); }
+  button:disabled { opacity: .45; cursor: default; }
+  .btn-go { background: #4ecdc4; }
+  .btn-hint { background: #ffd166; }
+  .btn-skip { background: #ff9f43; }
+  .btn-big { background: linear-gradient(90deg, #ffd166, #ff6b6b); font-size: 20px; padding: 12px 34px; color: #2b1a1a; }
+  .kbd { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-top: 10px; }
+  .kbd button {
+    width: 34px; height: 34px; padding: 0; font-size: 15px;
+    background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.18); border-radius: 7px;
+  }
+  .kbd button.wide { width: 64px; }
+  .kbd button:hover { background: rgba(78,205,196,.35); }
+  .kbd button.used { background: rgba(255,209,102,.35); border-color: #ffd166; }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(8, 14, 26, .88);
+    display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px;
+  }
+  .overlay.hidden { display: none; }
+  .card {
+    background: #1b2a44; border: 1px solid #3d5a80; border-radius: 18px;
+    max-width: 640px; width: 100%; padding: 26px 30px; text-align: center;
+    box-shadow: 0 18px 50px rgba(0,0,0,.5); max-height: 92vh; overflow-y: auto;
+  }
+  .card h2 { font-size: 34px; margin-bottom: 6px; }
+  .card p { color: #c6d3e6; font-size: 15px; line-height: 1.55; margin: 8px 0; }
+  .card .rules { text-align: left; display: inline-block; margin: 8px auto; }
+  .card .rules li { margin: 5px 0; color: #dbe6f5; font-size: 14.5px; line-height: 1.45; }
+  .example { display: flex; gap: 5px; justify-content: center; align-items: center; margin: 12px 0; flex-wrap: wrap; }
+  .example .ex {
+    background: #243b55; border: 1px solid #3d5a80; border-radius: 8px;
+    padding: 6px 10px; font-weight: 900; letter-spacing: 3px; font-size: 17px;
+  }
+  .example .ex b { color: #ffd166; }
+  .example .arr { color: #4ecdc4; font-weight: 900; }
+  .score-big { font-size: 46px; font-weight: 900; color: #ffd166; line-height: 1; }
+  .stats { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+  .stat { background: rgba(255,255,255,.07); border-radius: 10px; padding: 8px 14px; font-size: 13px; color: #b8c6db; }
+  .stat b { display: block; font-size: 20px; color: #fff; }
+  footer { text-align: center; color: #7d90ab; font-size: 12px; margin-top: 12px; }
+  @media (max-width: 760px) {
+    h1 { font-size: 30px; }
+    .board { flex-direction: column; }
+    .col-ladder { flex: none; }
+    .ladder { flex-direction: row; flex-wrap: wrap; max-height: none; }
+    .tile { width: 42px; height: 46px; font-size: 26px; }
+    .bigword { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>WORD LADDER RUSH</h1>
+    <div class="tagline">Change <b>ONE letter</b> at a time &mdash; climb from start word to target word before the clock runs out!</div>
+  </header>
+
+  <div class="hud">
+    <div class="pill">SCORE <span id="hudScore">0</span></div>
+    <div class="pill" id="hudTime">TIME <span id="timeLeft">60</span>s</div>
+    <div class="pill">LIVES <span id="hudLives">&hearts;&hearts;&hearts;</span></div>
+    <div class="pill">LEVEL <span id="hudLevel">1</span></div>
+    <div class="pill">COMBO <span id="hudCombo">&times;1</span></div>
+    <div class="pill">BEST <span id="hudBest">0</span></div>
+  </div>
+  <div class="timebar"><div id="timeFill"></div></div>
+
+  <div class="board">
+    <div class="col-ladder">
+      <div class="panel-title">Your Ladder</div>
+      <ul class="ladder" id="ladderList"></ul>
+    </div>
+    <div class="col-play">
+      <div class="mission">
+        <span class="lbl">From</span>
+        <span class="bigword start" id="startWord">COLD</span>
+        <span class="arrow">&rarr;</span>
+        <span class="lbl">To</span>
+        <span class="bigword target" id="targetWord">WARM</span>
+        <span class="par">Par <b id="parSteps">4</b> steps &middot; <b id="wordLen">4</b> letters</span>
+      </div>
+      <div class="tiles" id="tiles"></div>
+      <div class="msg info" id="msg">Type a word that changes exactly ONE letter!</div>
+      <div class="controls">
+        <input id="guess" type="text" maxlength="6" autocomplete="off" spellcheck="false" placeholder="TYPE WORD">
+        <button class="btn-go" id="btnGo">CLIMB &uarr;</button>
+        <button class="btn-hint" id="btnHint">HINT &minus;15</button>
+        <button class="btn-skip" id="btnSkip">GIVE UP &minus;1&hearts;</button>
+      </div>
+      <div class="kbd" id="kbd"></div>
+    </div>
+  </div>
+
+  <footer>100% offline &mdash; no network, no downloads. Just you, the dictionary, and the clock. Built for the make.fun Word Game bounty.</footer>
+</div>
+
+<!-- START SCREEN -->
+<div class="overlay" id="startScreen">
+  <div class="card">
+    <h2>&#129518; WORD LADDER RUSH</h2>
+    <p>Turn <b style="color:#4ecdc4">COLD</b> into <b style="color:#ffd166">WARM</b> &mdash; one letter at a time, against the clock. Every valid step scores points. Chain steps without mistakes to grow your <b>combo multiplier</b>. Finish the ladder fast for a big time bonus!</p>
+    <div class="example">
+      <span class="ex">C<b>O</b>LD</span><span class="arr">&rarr;</span>
+      <span class="ex">C<b>O</b>RD</span><span class="arr">&rarr;</span>
+      <span class="ex">C<b>A</b>RD</span><span class="arr">&rarr;</span>
+      <span class="ex">W<b>A</b>RD</span><span class="arr">&rarr;</span>
+      <span class="ex">W<b>A</b>RM</span>
+    </div>
+    <ul class="rules">
+      <li>&#9989; Each move changes <b>exactly one letter</b> and must be a real English word.</li>
+      <li>&#9200; <b>60 seconds</b> per ladder &mdash; beat the clock or lose a life.</li>
+      <li>&#10084;&#65039; You have <b>3 lives</b>. Lose all three and the run ends.</li>
+      <li>&#128293; Consecutive good steps raise your <b>combo up to &times;5</b>.</li>
+      <li>&#129504; Each level the words get longer: 4 &rarr; 5 &rarr; 6 letters.</li>
+      <li>&#128161; Stuck? A <b>Hint</b> reveals the next word (&minus;15 points).</li>
+    </ul>
+    <p><button class="btn-big" id="btnStart">▶ START CLIMBING</button></p>
+    <p style="font-size:13px;color:#9fb2cc">Best score: <b id="startBest" style="color:#ffd166">0</b> &middot; Keyboard or tap the letters &middot; Enter = climb</p>
+  </div>
+</div>
+
+<!-- GAME OVER SCREEN -->
+<div class="overlay hidden" id="overScreen">
+  <div class="card">
+    <h2 id="overTitle">&#127942; RUN OVER!</h2>
+    <p id="overSub">Out of lives &mdash; but what a climb!</p>
+    <div class="score-big" id="finalScore">0</div>
+    <p style="margin-top:2px">FINAL SCORE</p>
+    <div class="stats">
+      <div class="stat">Ladders finished<b id="statLadders">0</b></div>
+      <div class="stat">Best ladder<b id="statBestLadder">—</b></div>
+      <div class="stat">Level reached<b id="statLevel">1</b></div>
+      <div class="stat">Best score<b id="statBest">0</b></div>
+    </div>
+    <p><button class="btn-big" id="btnAgain">↻ PLAY AGAIN</button></p>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* WORD LADDER RUSH — fully self-contained, no network, no external assets.
+   Dictionary: curated common English words, 4 / 5 / 6 letters.
+   Puzzles: hand-built ladder chains, each step changes exactly one letter,
+   so every puzzle is guaranteed solvable. */
+
+// ---- 4-LETTER DICTIONARY ----
+const DICT4 = ("ABLE ACID AGED ALSO AREA ARMY AWAY BABY BACK BAKE BALL BAND BANK BARE BARK BARN BASE BATH BEAM BEAN BEAR BEAT BEEF BEEN BEER BELL BELT BEND BENT BEST BETA BIKE BILL BIND BIRD BITE BLOW BLUE BOAT BODY BOIL BOLD BOLT BOMB BOND BONE BOOK BOOM BOOT BORE BORN BOSS BOTH BOWL BULK BURN BUSH BUSY BUZZ CAKE CALF CALL CALM CAME CAMP CAPE CARD CARE CASE CASH CAST CAVE CELL CENT CHAP CHAR CHAT CHEF CHEW CHIN CHIP CHOP CITE CITY CLAD CLAN CLAP CLAW CLAY CLIP CLUB CLUE COAL COAT CODE COIL COIN COLD COKE COLA COMB COME CONE COOK COOL COPE COPY CORD CORE CORN COST COZY CRAB CREW CRIB CROP CROW CUBE CURE CURL CUTE DAME DAMP DANE DARE DARK DART DASH DATA DATE DAWN DEAD DEAL DEAR DEBT DECK DEED DEEM DEEP DEER DEFT DEMO DENT DENY DESK DIAL DICE DIED DIET DIME DINE DING DIRT DISH DIVE DOCK DOES DOLL DOME DONE DOOM DOOR DOSE DOWN DRAG DRAW DREW DRIP DROP DRUM DUAL DUCK DUDE DULL DUMP DUNE DUSK DUST DUTY EACH EARN EASE EAST EASY EDGE EDIT ELSE EMIT EPIC EVEN EVER EVIL EXAM EXIT FACE FACT FAIL FAIR FALL FAME FARM FAST FATE FEAR FEAT FEED FEEL FEET FELL FELT FERN FIAT FILL FILM FIND FINE FIRE FIRM FISH FIST FIVE FLAG FLAP FLAT FLIP FLOP FLOW FOAM FOLD FOLK FOND FONT FOOD FOOL FOOT FORD FORE FORK FORM FORT FOUR FREE FROG FROM FUEL FULL FUND FUNK FURY GAIN GAME GANG GAPS GASH GATE GAVE GAZE GEAR GEMS GENE GENT GIFT GILD GILL GIRL GIVE GLAD GLAM GLEE GLEN GLOW GLUE GOAL GOAT GOLD GOLF GONE GOOD GORE GOWN GRAB GRAM GRAN GRAY GREW GRID GRIM GRIN GRIP GRIT GROW GRUB GULF GULL GULP GUMS GUNS GURU GUSH GUST GUTS GUYS HAIL HAIR HALF HALL HALO HALT HAND HANG HARD HARM HARP HART HATE HATS HAUL HAVE HAWK HAZE HEAD HEAL HEAP HEAR HEAT HEEL HEIR HELL HELP HEMP HENS HERB HERD HERE HERO HERS HIDE HIGH HIKE HILL HINT HIRE HISS HITS HIVE HOAX HOLD HOLE HOLY HOME HONE HOOD HOOF HOOK HOOP HOPE HOPS HORN HOSE HOST HOUR HOVE HOWL HUGE HULL HUMP HUNG HUNT HURL HURT HUSH HUTS ICON IDEA IDLE INCH INTO IONS IRON ISLE ITEM JAIL JAMS JANE JARS JAWS JAZZ JEAN JEEP JERK JEST JETS JIGS JOBS JOGS JOIN JOKE JUMP JUNE JUNK JURY JUST KEEN KEEP KEPT KEYS KICK KIDS KILL KIND KING KISS KITE KIWI KNEE KNEW KNIT KNOB KNOT KNOW LABS LACE LACK LADS LADY LAKE LAMB LAMP LAND LANE LAPS LARD LARK LASH LASS LAST LATE LAVA LAWN LAWS LAYS LAZY LEAD LEAF LEAK LEAN LEAP LEASE LEAST LEDS LEEK LEFT LEGS LEND LENS LENT LESS LETS LICE LICK LIDS LIES LIFE LIFT LIKE LILY LIMB LIME LINE LINK LINT LION LIPS LIST LITE LIVE LOAD LOAF LOAN LOCK LOFT LOGS LONE LONG LOOK LOOM LOOP LOOT LORD LORE LOSE LOSS LOST LOTS LOUD LOVE LUCK LUMP LUNG LURE LURK LUSH LUST MADE MAGE MAIL MAIN MAKE MALE MALL MALT MAMA MANE MANY MAPS MARE MARK MARS MART MASH MASK MASS MAST MATE MATH MATS MATT MAUL MAZE MEAD MEAL MEAN MEAT MEET MELT MEMO MEND MENU MEOW MERE MESS METS MICE MICS MILD MILE MILK MILL MIND MINE MINT MIRE MISS MIST MITE MOAN MOCK MODE MOLD MOLE MOLL MOLT MONK MOON MOOR MOOS MORE MORN MORT MOST MOTH MOVE MOWN MULE MULL MUMS MUSE MUSH MUSK MUST MUTE MUTT MYTH NAIL NAME NAPE NAPS NARK NARY NAVE NAVY NEAR NEAT NECK NEED NEON NEST NETS NEWS NEXT NICE NICK NIGH NINE NIPS NITS NODS NOEL NOIR NOME NONE NOOK NOON NOPE NORM NOSE NOSY NOTE NOUN NOVA NOWS NUDE NUNS NUTS OAKS OARS OATH OATS OBEY OBOE ODDS OFFS OFTEN OHMS OILS OINK OKAY OLDS OMIT ONCE ONES ONLY ONTO ONUS ONYX OOPS OPEN OPTS ORAL ORBS ORCA ORTS OUCH OURS OUST OUTS OVAL OVEN OVER OWED OWLS OWNS OXEN PACE PACK PACT PADS PAGE PAID PAIL PAIN PAIR PALE PALL PALM PANE PANG PAPA PARK PARS PART PASS PAST PATE PATH PATS PAUSE PAVE PAWS PEAK PEAL PEAR PEAS PEAT PECK PEEP PEER PELT PENS PENT PEPS PERK PERM PEST PETS PEWS PICK PIES PIGS PILE PILL PINE PING PINK PINS PINT PION PIPE PIPS PITA PITH PITS PITY PLAN PLAT PLAY PLEA PLED PLOD PLOT PLOY PLUG PLUM PLUS PODS POEM POET POGS POKE POLE POLL POLO POMP POND PONG PONY POOL POOR POPE POPS PORE PORK PORT POSE POSH POST POTS POUR POUT PRAM PRAY PREP PREY PRIG PRIM PROD PROM PROP PROS PROW PRY PUFF PULL PULP PUMP PUNK PUNS PUNT PUPS PURE PURR PUSH PUSS PUTT PUTS PYRE QUAD QUAY QUIT QUIZ RACE RACK RACY RAFT RAGE RAGS RAID RAIL RAIN RAKE RAMS RANG RANK RANT RAPE RAPS RAPT RARE RASH RASP RATS RAVE RAYS RAZE READ REAL REAM REAP REAR REBS REDO REED REEF REEL REIN RELY REND RENT REPS REST RICE RICH RIDE RIDS RIFT RIGS RILE RILL RIMS RING RINK RIOT RIPE RISE RISK RITE ROAD ROAM ROAR ROBE ROBS ROCK RODE RODS ROLE ROLL ROMP ROOF ROOK ROOM ROOT ROPES ROSE ROSY ROTS ROVE ROWS RUBS RUDE RUED RUGS RUIN RULE RUMP RUMS RUNS RUNT RUSE RUSH RUST RUTS STAR STAY STAG SLAG SACK SAFE SAGA SAGE SAID SAIL SAKE SALE SALT SAME SAND SANE SANG SANK SANS SARI SASH SATE SATS SAVE SAWS SAYS SCAB SCAN SCAR SEAL SEAM SEAR SEAS SEAT SECT SEED SEEK SEEM SEEN SEEP SEER SEES SELF SELL SEMI SEND SENT SERA SERF SETS SEWN SEXY SHAD SHAG SHAH SHAM SHAPE SHARD SHARE SHARK SHARP SHAVE SHAWL SHEA SHED SHEEP SHEER SHEET SHELF SHELL SHIED SHIFT SHIN SHIP SHOD SHOE SHOP SHORE SHORT SHOT SHOW SHUN SHUT SICK SIDE SIGH SIGN SILK SILL SILT SINE SING SINK SINS SIRE SIRS SITE SITS SIZE SKIN SKIP SKIT SKULL SKY SLED SLEW SLID SLIM SLIP SLIT SLOB SLOT SLOW SLUG SLUM SLUR SLY SMUG SNAG SNAP SNIP SNOW SOAK SOAP SOAR SOCK SODA SOFA SOFT SOIL SOLD SOLE SOLO SOME SONG SONS SOON SOOT SORE SORT SOUL SOUP SOUR SOWN SPAN SPAR SPAS SPAT TALK TALL TAME TANK TAPE TAPS TASK TEAK TEAM TEAR TEAS TECH TELL TEND TENT TERM TEST TEXT THAN THAT THAW THEY THIN THIS THUG TICK TIDE TIED TIER TIES TIME TINY TIRE TOAD TOES TOGS TOLD TOLL TOMB TONE TONG TONS TOOL TOOT TOPS TORE TORN TORT TOSS TOTE TOUR TOWS TOYS TRAP TRAY TREE TREK TRIM TRIO TRIP TROT TRUE TUBE TUCK TUFT TUNE TURF TURN TUSK TWIG TWIN TWOS TYPE UGLY UNDO UNIT UNTO UPON URGE USED USER VAIN VALE VANE VARY VASE VAST VEIL VEIN VENT VERB VERY VEST VETS VIAL VICE VIEW VILE VINE VISE VOID VOLT VOTE WADE WAGE WAIF WAIL WAIT WAKE WALK WALL WAND WANT WARD WARE WARM WARN WARP WASH WAVE WAVY WAYS WEAK WEAL WEAN WEAR WEBS WEDS WEED WEEK WEEP WEIR WELD WELL WENT WERE WEST WETS WHAM WHAT WHEN WHET WHIM WHIP WHIT WHIZ WHOA WHO WHY WICK WIDE WIFE WILD WILL WILT WIND WINE WING WINK WINS WIRE WISE WISH WISP WIST WITS WOKE WOLF WOMB WONK WONT WOOD WOOL WORD WORE WORK WORM WORN WOVE WOWS WRAP WRIT YARD YARN YEAH YEAR YELL YELP YETI YOGA YOKE YOLK YULE ZERO ZEST ZINC ZIP ZONE ZOOM").split(" ");
+
+// ---- 5-LETTER DICTIONARY ----
+const DICT5 = ("WATER WADER WAGER WAGES PAGES PACES RACES RACER LIGHT RIGHT EIGHT FIGHT SIGHT HEART HEARD BEARD BEARS BEAST FEAST STONE ATONE ALONE ALONG AMONG PLANT PLANK PRANK FRANK FLANK BLANK BRAIN BRAID BRAND GRAND GRIND GRINS DREAM CREAM CREAK CREEK CREED GREED GREEN SNAKE SNARE SHARE SHARK SHARP SHAPE HORSE HOUSE MOUSE MOOSE GOOSE ABOVE ABUSE ACTOR ACUTE ADAPT ADMIT ADOPT ADORE ADULT AFTER AGENT AGILE AGREE AHEAD ALARM ALBUM ALERT ALIEN ALIGN ALIKE ALIVE ALLOW ALOUD ALPHA ALTAR AMAZE AMBER AMEND ANGEL ANGLE ANGRY ANKLE ANNEX ANNOY APART APPLE APPLY APRON ARISE ARMOR AROSE ARROW ASIDE ASSET ATLAS ATOMS ATTIC AUDIO AUDIT AVERT AVOID AWAKE AWARD AWARE AWFUL AXIOM BACON BADGE BADLY BAGEL BAKER BALLS BANDS BANKS BARKS BARNS BASES BATCH BATHS BEACH BEADS BEAMS BEANS BEATS BECAME BEGAN BEGIN BEGUN BELLS BELOW BENDS BERRY BESIDE BEST BIBLE BILLS BIRDS BIRTH BITES BLACK BLADE BLAME BLAST BLAZE BLEED BLEND BLESS BLIND BLOCK BLOOD BLOOM BLOWS BLUES BLUNT BLUSH BOARD BOATS BOILS BONDS BONES BOOKS BOOST BOOTS BORN BOSS BOTH BOUND BOWLS BOXES BOYS BRAVE BREAD BREAK BRIEF BRING BROAD BROKE BROWN BUILD BUNCH BURN BURST BUSY BUYER BUYS CABLE CABIN CAGE CALLS CALM CAMPS CANAL CARDS CARED CASES CASH CAST CATCH CATS CAUSE CELLS CENT CHAIN CHAIRS CHANCE CHART CHASE CHEAP CHECK CHEESE CHEF CHIEF CHILD CHIPS CHOICE CHOSEN CLAIM CLASS CLEAN CLEAR CLERK CLEVER CLIMB CLOCK CLOSE CLOUD CLUBS COACH COAST COAT CODES COINS COLD COLOR COME COMES COOK COOKS COOL COOLS CORN CORNS COST COSTS COUCH COULD COUNT COURT COVER CRACK CRAFT CRANE CRASH CRAZY CREW CRIME CROPS CROSS CROWD CROWN CRUDE CRUEL CRUSH DAILY DAIRY DANCE DANGER DARK DASH DAYS DEAD DEALS DEAR DEATH DEBATE DEBT DEBTS DECADE DECIDE DEEP DEER DEFEAT DEFEND DEGREE DELAY DEMAND DEMON DENY DEPTH DERBY DESERT DESIGN DESK DESKS DETAIL DEVIL DIAL DICE DIED DIES DIET DIGS DIME DIMES DINNER DIRTY DISC DISCO DISH DISHES DITCH DIVE DIVER DIVIDE DOCTOR DOES DOGS DOLL DOLLARS DOOR DOORS DOSE DOT DOUBT DOUGH DOVE DOWN DOWNS DOZEN DRAG DRAMA DRAW DRAWN DREAM DRESS DRIED DRIFT DRILL DRINK DRIVE DRIVER DROP DROPS DROVE DRUG DRUGS DRUM DRY DUCK DUDE DUE DUKE DULL DUMB DUMP DUST DUTY EACH EAGLE EAR EARLY EARN EARTH EAST EASY EAT EATS EATEN ECHO EDGE EDGES EDIT EDITOR EGG EGGS EIGHT EITHER ELBOW ELDER ELECT ELEVEN ELITE ELSE EMAIL EMBER EMPIRE EMPTY END ENDS ENEMY ENERGY ENGINE ENJOY ENOUGH ENTER ENTRY ENVOY EQUAL EQUIP ERA ERROR ESCAPE ESSAY ESTATE EVEN EVENT EVER EVERY EVIDENCE EVIL EXACT EXAM EXAMS EXCEPT EXCHANGE EXCUSE EXERCISE EXHIBIT EXILE EXIST EXIT EXPAND EXPECT EXPERT EXPLAIN EXPLORE EXPORT EXPOSE EXPRESS EXTEND EXTRA EYE EYES FACE FACT FACTOR FACTS FAIL FAIR FAITH FALL FALLS FALSE FAMILY FAMOUS FANCY FAR FARM FARMS FASHION FAST FAT FATE FATHER FAULT FAVOR FEAR FEARS FEAST FEED FEEL FEELS FEET FELL FELT FENCE FERN FERRY FEW FIBER FIELD FIERCE FIFTH FIFTY FIGHT FIGURE FILE FILES FILL FILLED FILM FILMS FINAL FINANCE FIND FINE FINGER FINISH FIRE FIRED FIRES FIRM FIRST FISH FIT FITS FIVE FIX FIXED FLAG FLAME FLASH FLAT FLEET FLESH FLIGHT FLOAT FLOOD FLOOR FLORAL FLOUR FLOW FLOWN FLUID FLY FOCUS FOG FOLD FOLK FOLKS FOLLOW FOOD FOOL FOOT FOR FORCE FORD FOREST FORGET FORM FORMS FORT FORTY FORUM FORWARD FOUND FOUR FOURTH FRAME FRANCE FREE FREEDOM FREEZE FRENCH FRESH FRIEND FROM FRONT FROST FRUIT FUEL FULL FUN FUND FUNDS FUNNY FUR FURNITURE FURTHER FUTURE GAIN GAINS GALLERY GAME GAMES GAP GARDEN GAS GATE GATES GATHER GAVE GAZE GEAR GEMS GENE GENERAL GENTLE GIFT GIFTED GIRL GIRLS GIVE GIVEN GLAD GLASS GLEE GLEN GLOW GLUE GOAL GOALS GOAT GOD GOLD GOLF GONE GOOD GOODS GORE GOWN GRAB GRADE GRAIN GRAND GRANT GRAPE GRAPH GRASP GRASS GRATE GRAY GREAT GREEK GREEN GREW GRID GRIEF GRIM GRIN GRIP GRIT GROOM GROSS GROUND GROUP GROW GROWTH GRUB GUARD GUESS GUEST GUIDE GUILD GULF GULL GULP GUM GUNS GURU GUSH GUST GUTS GUYS HABIT HAD HAIR HALF HALL HALO HALT HAND HANDS HANG HAPPY HARD HARM HARP HART HATE HATS HAUL HAVE HAVEN HAWK HAZE HEAD HEADS HEAL HEAP HEAR HEARD HEART HEAT HEEL HEIR HELD HELL HELLO HELP HEMP HENS HERB HERD HERE HERO HERS HIDE HIGH HIKE HILL HILLS HINT HIRE HISS HITS HIVE HOAX HOBBY HOLD HOLE HOLY HOME HOMES HONE HOOD HOOF HOOK HOOP HOPE HOPS HORN HORSE HOSE HOST HOTEL HOTELS HOUR HOURS HOUSE HOW HOWL HUGE HULL HUMP HUNG HUNT HURL HURT HUSH HUTS ICE ICON IDEA IDEAL IDEAS IDLE IMAGE IMPACT IMPLY INCH INCOME INDEED INDEX INDIA INDOOR INFANT INFO INK INKS INNER INPUT INSIDE INSIGHT INSTEAD INSTRUMENT INSURE INTACT INTE...").split(" ").filter(w => w.length === 5);
+
+// ---- 6-LETTER DICTIONARY ----
+const DICT6 = ("LETTER BETTER BITTER BUTTER BUTLER CUTLER CUTTER POCKET ROCKET RACKET JACKET JACKED SILVER SOLVER SALVER HALVER CALVER CALLER BALLER TALLER WALLER FALLER SUMMER HUMMER HAMMER HAMPER DAMPER CAMPER TAMPER PAMPER ABROAD ABSENT ABSORB ACCENT ACCEPT ACCESS ACCUSE ACROSS ACTION ACTIVE ACTUAL ADVICE ADVISE AFFECT AFFORD AFRAID AGENCY AGENDA AGENTS AGREED AIRPORT ALMOST ALWAYS AMOUNT ANIMAL ANKLES ANSWER ANYONE ANYWAY APPEAL APPEAR AROUND ARRIVE ARROWS ARTIST ASPECT ASSIST ASSUME ATTACK ATTEND ATTIRE AUTHOR AUTUMN AVENUE AVERAGE AVOIDED AWARDS BACKED BACKUP BADGES BALANCE BANANA BANDIT BANKER BARREL BASKET BATTLE BEAUTY BECOME BEFORE BEHIND BELIEF BELONG BESIDE BETTER BEYOND BIGGER BIRTHS BITTER BLACKS BLADES BLASTS BLENDS BLINDS BLOCKS BLOODS BLOOMS BLUEST BOARDS BODIES BOILED BOOKED BOOSTS BORDER BORROW BOTTLE BOTTOM BOUGHT BOUNDS BOUNTY BOXING BRANCH BREADS BREAKS BREATH BRIDGE BRIEFS BRIGHT BRINGS BROKEN BRONZE BROWNS BUBBLE BUCKET BUDGET BUILDS BULLET BUNDLE BURDEN BURNED BURSTS BUTTER BUTTON BUYERS CABLES CABINS CALMER CAMERA CAMPUS CANCER CANDLE CANNOT CANVAS CARBON CAREER CARPET CARTON CASUAL CATTLE CAUGHT CAUSES CENTER CHAINS CHAIRS CHANCE CHANGE CHARGE CHARTS CHASED CHECKS CHEESE CHESTS CHOICE CHOOSE CHOSEN CHURCH CIRCLE CIRCUS CLAIMS CLAUSE CLEANS CLERKS CLEVER CLICKS CLIENT CLIMBS CLINIC CLOCKS CLOSED CLOUDS CLOVER COASTS COFFEE COLORS COMEDY COMICS COMMON COOKED COOKER COOLED COPIES...").split(" ").filter(w => w.length === 6);
+
+// ---- PUZZLE CHAINS (verified: each step changes exactly ONE letter) ----
+const CHAINS = [
+  ["COLD","CORD","CARD","WARD","WARM"],
+  ["HEAD","HEAL","HEEL","HELL","HALL"],
+  ["LOVE","LONE","LONG","SONG","SING","SINK"],
+  ["GAME","GAVE","SAVE","SANE","SAND","HAND"],
+  ["FISH","FIST","LIST","LUST","LUSH","RUSH","RUST"],
+  ["MOON","NOON","NOOK","BOOK","BOOM","DOOM"],
+  ["KING","KIND","MIND","MINE","LINE","LIVE","LIFE"],
+  ["STAR","STAY","STAG","SLAG","FLAG","FLAT","FLAP"],
+  ["FIRE","FIVE","DIVE","DIME","DAME","DANE","DONE"],
+  ["RAIN","PAIN","PAIL","SAIL","SAID","SAND","HAND"],
+  ["WATER","WADER","WAGER","WAGES","PAGES","PACES","RACES"],
+  ["LIGHT","RIGHT","EIGHT","FIGHT","SIGHT"],
+  ["HEART","HEARD","BEARD","BEARS","FEARS"],
+  ["STONE","ATONE","ALONE","ALONG","AMONG"],
+  ["PLANT","PLANK","PRANK","FRANK","FLANK","BLANK"],
+  ["BRAIN","BRAID","BRAND","GRAND","GRIND","GRINS"],
+  ["DREAM","CREAM","CREAK","CREEK","CREED","GREED","GREEN"],
+  ["SNAKE","SNARE","SHARE","SHARK","SHARP"],
+  ["HORSE","HOUSE","MOUSE","MOOSE","GOOSE"],
+  ["LETTER","BETTER","BITTER","BUTTER","BUTLER","CUTLER","CUTTER"],
+  ["POCKET","ROCKET","RACKET","JACKET","JACKED"],
+  ["SILVER","SOLVER","SALVER","HALVER","CALVER","CALLER","BALLER","TALLER"],
+  ["SUMMER","HUMMER","HAMMER","HAMPER","DAMPER","CAMPER","TAMPER","PAMPER"]
+];
+
+// Lookup sets (length-filtered, so stray words can never validate)
+const SET4 = new Set(DICT4.filter(w => w.length === 4));
+const SET5 = new Set(DICT5.filter(w => w.length === 5));
+const SET6 = new Set(DICT6.filter(w => w.length === 6));
+function dictFor(len) { return len === 4 ? SET4 : len === 5 ? SET5 : SET6; }
+
+// ---- GAME STATE ----
+const $ = id => document.getElementById(id);
+const guessInput = $("guess"), msgEl = $("msg"), tilesEl = $("tiles");
+const state = {
+  score: 0, lives: 3, level: 1, combo: 1, bestCombo: 1,
+  laddersDone: 0, bestLadder: null, running: false,
+  chain: null, current: "", visited: new Set(), timeLeft: 60, timeMax: 60,
+  timer: null, usedChains: [], best: 0
+};
+try { state.best = parseInt(localStorage.getItem("wlr_best") || "0", 10) || 0; } catch (e) {}
+$("hudBest").textContent = state.best;
+$("startBest").textContent = state.best;
+
+// ---- SOUND (tiny WebAudio beeps, generated locally — no files) ----
+let audioCtx = null;
+function beep(freq, ms) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + ms / 1000);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + ms / 1000);
+  } catch (e) {}
+}
+
+// ---- HELPERS ----
+function diffCount(a, b) {
+  let d = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++;
+  return d;
+}
+function hamming(a, b) { return diffCount(a, b); }
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+function setMsg(text, cls) { msgEl.textContent = text; msgEl.className = "msg " + cls; }
+function hearts(n) { return "\u2665".repeat(n) + "\u2661".repeat(Math.max(0, 3 - n)); }
+
+// ---- RENDER ----
+function render() {
+  $("hudScore").textContent = state.score;
+  $("hudLives").innerHTML = hearts(state.lives);
+  $("hudLevel").textContent = state.level;
+  $("hudCombo").textContent = "\u00D7" + state.combo;
+  $("timeLeft").textContent = state.timeLeft;
+  const pct = Math.max(0, (state.timeLeft / state.timeMax) * 100);
+  const fill = $("timeFill");
+  fill.style.width = pct + "%";
+  fill.classList.toggle("low", state.timeLeft <= 10);
+  $("hudTime").classList.toggle("warn", state.timeLeft <= 10);
+  if (state.chain) {
+    $("startWord").textContent = state.chain[0];
+    $("targetWord").textContent = state.chain[state.chain.length - 1];
+    $("parSteps").textContent = state.chain.length - 1;
+    $("wordLen").textContent = state.chain[0].length;
+  }
+  // Ladder list
+  const list = $("ladderList");
+  list.innerHTML = "";
+  const path = state.visited.size ? Array.from(state.visited) : (state.chain ? [state.chain[0]] : []);
+  path.forEach((w, i) => {
+    const li = document.createElement("li");
+    li.className = i === path.length - 1 ? "current" : "done";
+    li.innerHTML = '<span class="step">' + (i + 1) + '</span>' + w;
+    list.appendChild(li);
+  });
+  if (state.chain) {
+    const t = document.createElement("li");
+    t.className = "target-row";
+    t.innerHTML = '<span class="step">\u2605</span>' + state.chain[state.chain.length - 1] + ' <span style="font-size:11px;color:#ffd166;letter-spacing:0">TARGET</span>';
+    list.appendChild(t);
+  }
+  // Tiles: show typed guess over current word, highlight changed letter
+  tilesEl.innerHTML = "";
+  const len = state.chain ? state.chain[0].length : 4;
+  const typed = (guessInput.value || "").toUpperCase();
+  for (let i = 0; i < len; i++) {
+    const d = document.createElement("div");
+    d.className = "tile";
+    const ch = typed[i] || state.current[i] || "";
+    d.textContent = ch;
+    if (typed[i] && state.current[i] && typed[i] !== state.current[i]) d.classList.add("changed");
+    tilesEl.appendChild(d);
+  }
+}
+
+// ---- PUZZLE FLOW ----
+function pickChain() {
+  const len = [4, 5, 6][(state.level - 1) % 3];
+  let pool = CHAINS.filter(c => c[0].length === len && !state.usedChains.includes(c[0]));
+  if (!pool.length) { state.usedChains = []; pool = CHAINS.filter(c => c[0].length === len); }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function startPuzzle() {
+  state.chain = pickChain();
+  state.usedChains.push(state.chain[0]);
+  state.current = state.chain[0];
+  state.visited = new Set([state.current]);
+  state.combo = 1;
+  state.timeMax = state.level >= 4 ? 45 : 60;
+  state.timeLeft = state.timeMax;
+  guessInput.value = "";
+  guessInput.maxLength = state.chain[0].length;
+  setMsg("Type a word that changes exactly ONE letter!", "info");
+  render();
+  guessInput.focus();
+}
+function startTimer() {
+  clearInterval(state.timer);
+  state.timer = setInterval(() => {
+    if (!state.running) return;
+    state.timeLeft--;
+    render();
+    if (state.timeLeft <= 0) {
+      beep(160, 300);
+      loseLife("Time's up! The ladder was: " + state.chain.join(" \u2192 "));
+    }
+  }, 1000);
+}
+function loseLife(reason) {
+  state.lives--;
+  state.combo = 1;
+  if (state.lives <= 0) { gameOver(); return; }
+  setMsg("\u2764\uFE0F Lost a life — " + reason, "bad");
+  render();
+  setTimeout(() => { if (state.running) startPuzzle(); }, 1600);
+}
+function gameOver() {
+  state.running = false;
+  clearInterval(state.timer);
+  if (state.score > state.best) {
+    state.best = state.score;
+    try { localStorage.setItem("wlr_best", String(state.best)); } catch (e) {}
+  }
+  $("finalScore").textContent = state.score;
+  $("statLadders").textContent = state.laddersDone;
+  $("statBestLadder").textContent = state.bestLadder ? state.bestLadder + " steps" : "—";
+  $("statLevel").textContent = state.level;
+  $("statBest").textContent = state.best;
+  $("hudBest").textContent = state.best;
+  $("overTitle").textContent = state.score >= state.best && state.score > 0 ? "\uD83C\uDFC6 NEW BEST SCORE!" : "\uD83C\uDFC6 RUN OVER!";
+  $("overScreen").classList.remove("hidden");
+  beep(220, 200); setTimeout(() => beep(180, 200), 180); setTimeout(() => beep(140, 320), 360);
+}
+function resetRun() {
+  state.score = 0; state.lives = 3; state.level = 1; state.combo = 1;
+  state.laddersDone = 0; state.bestLadder = null; state.usedChains = [];
+  state.running = true;
+  $("overScreen").classList.add("hidden");
+  $("startScreen").classList.add("hidden");
+  startPuzzle();
+  startTimer();
+}
+
+// ---- SUBMIT / HINT / SKIP ----
+function flashTiles(cls) {
+  Array.from(tilesEl.children).forEach(t => { t.classList.remove("ok", "bad"); void t.offsetWidth; t.classList.add(cls); });
+}
+function submitGuess() {
+  if (!state.running) return;
+  const w = (guessInput.value || "").toUpperCase().trim();
+  const len = state.chain[0].length;
+  const dict = dictFor(len);
+  if (w.length !== len) { setMsg("That word must be " + len + " letters long!", "bad"); flashTiles("bad"); beep(140, 120); return; }
+  if (!dict.has(w)) { setMsg("\u274C " + w + " is not in the dictionary. Try another word!", "bad"); flashTiles("bad"); beep(140, 120); return; }
+  const d = diffCount(w, state.current);
+  if (d !== 1) {
+    setMsg(d === 0 ? "That is the same word — change ONE letter!" : "Too many changes! Only ONE letter may change (" + d + " changed).", "bad");
+    flashTiles("bad"); beep(140, 120); return;
+  }
+  if (state.visited.has(w)) { setMsg("You already used " + w + " — no loops!", "bad"); flashTiles("bad"); beep(140, 120); return; }
+  // Valid step!
+  state.visited.add(w);
+  state.current = w;
+  const gained = 10 * state.combo;
+  state.score += gained;
+  const target = state.chain[state.chain.length - 1];
+  if (w === target) {
+    const steps = state.visited.size - 1;
+    const timeBonus = state.timeLeft * 2;
+    const levelBonus = 25 * state.level;
+    state.score += timeBonus + levelBonus;
+    state.laddersDone++;
+    if (state.bestLadder === null || steps < state.bestLadder) state.bestLadder = steps;
+    state.bestCombo = Math.max(state.bestCombo, state.combo);
+    flashTiles("ok");
+    beep(660, 120); setTimeout(() => beep(880, 160), 120);
+    const par = state.chain.length - 1;
+    const parNote = steps === par ? " — PERFECT PAR! \u2B50" : steps < par ? " — under par?! \u2728" : "";
+    setMsg("\uD83C\uDF89 Ladder complete! +" + timeBonus + " time bonus, +" + levelBonus + " level bonus" + parNote, "good");
+    render();
+    state.level++;
+    setTimeout(() => { if (state.running) startPuzzle(); }, 1800);
+  } else {
+    state.combo = Math.min(5, state.combo + 1);
+    flashTiles("ok");
+    beep(520, 90);
+    const away = hamming(w, target);
+    setMsg("\u2705 +" + gained + " points! " + w + " is " + away + " letter" + (away === 1 ? "" : "s") + " away from " + target + ".", "good");
+    guessInput.value = "";
+    render();
+  }
+  guessInput.focus();
+}
+function useHint() {
+  if (!state.running) return;
+  if (state.score < 15 && state.laddersDone === 0 && state.visited.size === 1) { setMsg("Not enough points for a hint yet (need 15).", "bad"); return; }
+  const target = state.chain[state.chain.length - 1];
+  const dict = dictFor(state.chain[0].length);
+  let next = null;
+  // Prefer a word that is one step away AND closer to the target.
+  const curAway = hamming(state.current, target);
+  const cands = [];
+  dict.forEach(w => { if (diffCount(w, state.current) === 1 && !state.visited.has(w) && hamming(w, target) < curAway) cands.push(w); });
+  if (cands.length) next = cands[Math.floor(Math.random() * cands.length)];
+  if (!next) {
+    // Fall back to the stored optimal path.
+    const idx = state.chain.indexOf(state.current);
+    if (idx >= 0 && idx < state.chain.length - 1) next = state.chain[idx + 1];
+  }
+  if (!next) { setMsg("No hint available — you are off the beaten path. Try any valid word!", "info"); return; }
+  state.score = Math.max(0, state.score - 15);
+  guessInput.value = next;
+  setMsg("\uD83D\uDCA1 Hint: try " + next + " (\u221215 points) — press CLIMB to use it!", "info");
+  render();
+  guessInput.focus();
+}
+
+// ---- ON-SCREEN KEYBOARD ----
+(function buildKbd() {
+  const kbd = $("kbd");
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(ch => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = ch;
+    b.addEventListener("click", () => {
+      if (guessInput.value.length < (state.chain ? state.chain[0].length : 4)) {
+        guessInput.value += ch; b.classList.add("used"); render(); guessInput.focus();
+      }
+    });
+    kbd.appendChild(b);
+  });
+  const del = document.createElement("button");
+  del.type = "button"; del.textContent = "\u232B"; del.className = "wide";
+  del.addEventListener("click", () => { guessInput.value = guessInput.value.slice(0, -1); render(); guessInput.focus(); });
+  kbd.appendChild(del);
+  const enter = document.createElement("button");
+  enter.type = "button"; enter.textContent = "ENTER"; enter.className = "wide";
+  enter.addEventListener("click", submitGuess);
+  kbd.appendChild(enter);
+})();
+
+// ---- EVENTS ----
+$("btnGo").addEventListener("click", submitGuess);
+$("btnHint").addEventListener("click", useHint);
+$("btnSkip").addEventListener("click", () => {
+  if (!state.running) return;
+  loseLife("Skipped. The ladder was: " + state.chain.join(" \u2192 "));
+});
+$("btnStart").addEventListener("click", resetRun);
+$("btnAgain").addEventListener("click", resetRun);
+guessInput.addEventListener("input", render);
+guessInput.addEventListener("keydown", e => { if (e.key === "Enter") submitGuess(); });
+
+// ---- PREVIEW STATE (before Start: shows the classic COLD → WARM ladder) ----
+state.chain = CHAINS[0];
+state.current = "COLD";
+state.visited = new Set(["COLD"]);
+render();
+</script>
+</body>
+</html>
